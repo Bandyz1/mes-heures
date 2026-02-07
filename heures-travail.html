@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>TimeTrack - Mes Heures</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #232733;
+    --accent: #6c5ce7;
+    --accent-light: #a29bfe;
+    --accent-glow: rgba(108,92,231,0.25);
+    --green: #00cec9;
+    --green-glow: rgba(0,206,201,0.2);
+    --orange: #fdcb6e;
+    --red: #ff7675;
+    --blue: #74b9ff;
+    --text: #f0f0f5;
+    --text-dim: #8b8fa3;
+    --text-muted: #565a6e;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(ellipse at 30% 20%, rgba(108,92,231,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 80%, rgba(0,206,201,0.05) 0%, transparent 50%);
+    z-index: 0;
+    pointer-events: none;
+  }
+  .app {
+    position: relative; z-index: 1;
+    max-width: 480px; margin: 0 auto;
+    padding: 16px; padding-bottom: 100px;
+  }
+  .header { text-align: center; padding: 24px 0 20px; }
+  .header h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.6rem; letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--accent-light), var(--green));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .header .month-nav { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 12px; }
+  .month-nav button {
+    background: var(--surface); border: 1px solid var(--surface2); color: var(--text);
+    width: 36px; height: 36px; border-radius: 50%; font-size: 1.1rem; cursor: pointer; transition: all 0.2s;
+  }
+  .month-nav button:hover { background: var(--surface2); }
+  .month-nav span { font-weight: 700; font-size: 1rem; min-width: 160px; text-align: center; }
+  .tabs { display: flex; gap: 4px; background: var(--surface); border-radius: var(--radius); padding: 4px; margin-bottom: 20px; }
+  .tab {
+    flex: 1; padding: 10px 8px; border: none; background: transparent; color: var(--text-dim);
+    font-family: 'DM Sans', sans-serif; font-size: 0.82rem; font-weight: 500;
+    border-radius: 12px; cursor: pointer; transition: all 0.25s;
+  }
+  .tab.active { background: var(--accent); color: white; box-shadow: 0 4px 15px var(--accent-glow); }
+  .card {
+    background: var(--surface); border: 1px solid var(--surface2);
+    border-radius: var(--radius); padding: 20px; margin-bottom: 16px; animation: fadeUp 0.35s ease;
+  }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .card-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); margin-bottom: 14px; }
+  .clock-display { text-align: center; padding: 10px 0; }
+  .clock-time { font-family: 'Space Mono', monospace; font-size: 3.2rem; font-weight: 700; letter-spacing: 2px; color: var(--text); }
+  .clock-date { font-size: 0.85rem; color: var(--text-dim); margin-top: 4px; }
+  .clock-elapsed { font-family: 'Space Mono', monospace; font-size: 1.1rem; color: var(--green); margin-top: 8px; }
+  .clock-status { display: inline-block; margin-top: 12px; padding: 6px 16px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+  .status-off { background: rgba(255,118,117,0.15); color: var(--red); }
+  .status-on { background: var(--green-glow); color: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--green-glow); } 50% { box-shadow: 0 0 0 8px transparent; } }
+  .btn-clock {
+    width: 100%; padding: 16px; border: none; border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif; font-size: 1rem; font-weight: 700;
+    cursor: pointer; transition: all 0.3s; margin-top: 16px; text-transform: uppercase; letter-spacing: 1px;
+  }
+  .btn-start { background: linear-gradient(135deg, var(--green), #00b894); color: #fff; box-shadow: 0 6px 20px var(--green-glow); }
+  .btn-start:active { transform: scale(0.97); }
+  .btn-stop { background: linear-gradient(135deg, var(--red), #e17055); color: #fff; box-shadow: 0 6px 20px rgba(255,118,117,0.25); }
+  .btn-stop:active { transform: scale(0.97); }
+  .form-row { display: flex; gap: 10px; margin-bottom: 12px; }
+  .form-group { flex: 1; }
+  .form-group label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 6px; font-weight: 500; }
+  .form-group input, .form-group select {
+    width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--surface2);
+    border-radius: var(--radius-sm); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.9rem;
+    outline: none; transition: border-color 0.2s;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .night-hint {
+    font-size: 0.72rem; color: var(--blue); background: rgba(116,185,255,0.1);
+    padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
+  }
+  .btn-add {
+    width: 100%; padding: 12px; background: var(--accent); border: none; border-radius: var(--radius-sm);
+    color: white; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; margin-top: 4px;
+  }
+  .btn-add:active { transform: scale(0.97); }
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--surface2);
+    border-radius: var(--radius); padding: 16px; text-align: center; animation: fadeUp 0.35s ease;
+  }
+  .stat-value { font-family: 'Space Mono', monospace; font-size: 1.5rem; font-weight: 700; }
+  .stat-value.accent { color: var(--accent-light); }
+  .stat-value.green { color: var(--green); }
+  .stat-value.orange { color: var(--orange); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.blue { color: var(--blue); }
+  .stat-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+  .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--surface2); }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-label { font-size: 0.9rem; color: var(--text); }
+  .setting-label small { display: block; color: var(--text-muted); font-size: 0.75rem; margin-top: 2px; }
+  .setting-input {
+    width: 100px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--surface2);
+    border-radius: var(--radius-sm); color: var(--text); font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem; text-align: right; outline: none;
+  }
+  .setting-input:focus { border-color: var(--accent); }
+  .entry-list { list-style: none; }
+  .entry-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.04); animation: fadeUp 0.3s ease;
+  }
+  .entry-item:last-child { border-bottom: none; }
+  .entry-date { font-weight: 600; font-size: 0.88rem; }
+  .entry-times { font-size: 0.78rem; color: var(--text-dim); margin-top: 2px; }
+  .entry-badge {
+    display: inline-block; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px;
+    margin-top: 3px; font-weight: 600;
+  }
+  .badge-night { background: rgba(116,185,255,0.15); color: var(--blue); }
+  .badge-panier { background: rgba(253,203,110,0.15); color: var(--orange); }
+  .entry-hours { font-family: 'Space Mono', monospace; font-weight: 700; font-size: 0.95rem; color: var(--accent-light); }
+  .entry-sup { font-size: 0.72rem; color: var(--orange); margin-top: 2px; text-align: right; }
+  .entry-delete {
+    background: none; border: none; color: var(--text-muted); font-size: 1.1rem;
+    cursor: pointer; padding: 4px 8px; margin-left: 8px; border-radius: 6px; transition: all 0.2s;
+  }
+  .entry-delete:hover { color: var(--red); background: rgba(255,118,117,0.1); }
+  .empty-state { text-align: center; padding: 30px 20px; color: var(--text-muted); font-size: 0.85rem; }
+  .empty-state .icon { font-size: 2rem; margin-bottom: 8px; }
+  .salary-total { text-align: center; padding: 10px 0; }
+  .salary-amount {
+    font-family: 'Space Mono', monospace; font-size: 2.4rem; font-weight: 700;
+    background: linear-gradient(135deg, var(--green), var(--accent-light));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .salary-line {
+    display: flex; justify-content: space-between; padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 0.82rem;
+  }
+  .salary-line:last-child { border-bottom: none; }
+  .salary-line .label { color: var(--text-dim); }
+  .salary-line .value { color: var(--text); font-family: 'Space Mono', monospace; font-weight: 600; }
+  .salary-line.total { border-top: 1px solid var(--surface2); padding-top: 10px; margin-top: 6px; }
+  .salary-line.total .label { color: var(--text); font-weight: 700; }
+  .salary-line.total .value { color: var(--green); }
+  .progress-wrap { margin-top: 12px; }
+  .progress-header { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 6px; }
+  .progress-bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); border-radius: 3px; transition: width 0.5s ease; }
+  .section { display: none; }
+  .section.active { display: block; }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 2px; }
+  @media (max-width: 380px) {
+    .clock-time { font-size: 2.6rem; }
+    .stats-grid { gap: 8px; }
+    .stat-card { padding: 12px; }
+    .stat-value { font-size: 1.2rem; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>⏱ TimeTrack</h1>
+    <div class="month-nav">
+      <button onclick="changeMonth(-1)">‹</button>
+      <span id="monthLabel"></span>
+      <button onclick="changeMonth(1)">›</button>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-tab="pointer" onclick="switchTab('pointer')">⏲ Pointer</button>
+    <button class="tab" data-tab="manual" onclick="switchTab('manual')">✏️ Saisie</button>
+    <button class="tab" data-tab="recap" onclick="switchTab('recap')">📊 Récap</button>
+    <button class="tab" data-tab="settings" onclick="switchTab('settings')">⚙️</button>
+  </div>
+
+  <!-- POINTER -->
+  <div id="tab-pointer" class="section active">
+    <div class="card">
+      <div class="clock-display">
+        <div class="clock-time" id="liveTime">--:--:--</div>
+        <div class="clock-date" id="liveDate"></div>
+        <div class="clock-elapsed" id="clockElapsed"></div>
+        <div id="clockStatus"></div>
+      </div>
+      <button id="clockBtn" class="btn-clock btn-start" onclick="toggleClock()">Pointer l'arrivée</button>
+    </div>
+    <div class="card" id="todayCard" style="display:none;">
+      <div class="card-title">Aujourd'hui</div>
+      <div id="todaySummary"></div>
+    </div>
+  </div>
+
+  <!-- SAISIE MANUELLE -->
+  <div id="tab-manual" class="section">
+    <div class="card">
+      <div class="card-title">Ajouter une entrée</div>
+      <div class="night-hint">🌙 Horaires de nuit supportés — ex: 18h00 → 03h00 (passage minuit auto)</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Date de début</label>
+          <input type="date" id="entryDate">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Heure d'arrivée</label>
+          <input type="time" id="entryStart" value="18:00">
+        </div>
+        <div class="form-group">
+          <label>Heure de départ</label>
+          <input type="time" id="entryEnd" value="03:00">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Pause (minutes)</label>
+          <input type="number" id="entryPause" value="30" min="0" step="15">
+        </div>
+      </div>
+      <button class="btn-add" onclick="addManualEntry()">+ Ajouter</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Entrées du mois</div>
+      <ul class="entry-list" id="entryList"></ul>
+    </div>
+  </div>
+
+  <!-- RECAP -->
+  <div id="tab-recap" class="section">
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value accent" id="statTotalH">0h</div>
+        <div class="stat-label">Heures totales</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value green" id="statDays">0</div>
+        <div class="stat-label">Jours travaillés</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value orange" id="statSup">0h</div>
+        <div class="stat-label">Heures sup</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value red" id="statAvg">0h</div>
+        <div class="stat-label">Moyenne / jour</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value blue" id="statNights">0</div>
+        <div class="stat-label">Nuits travaillées</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value orange" id="statPaniers">0</div>
+        <div class="stat-label">🍽 Paniers repas</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Progression mensuelle</div>
+      <div class="progress-wrap">
+        <div class="progress-header">
+          <span id="progCurrent">0h</span>
+          <span id="progTarget">151.67h</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progFill" style="width:0%"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="salary-total">
+        <div class="card-title">Salaire estimé</div>
+        <div class="salary-amount" id="salaryAmount">0,00 €</div>
+        <div id="salaryBreakdown" style="margin-top:14px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="tab-settings" class="section">
+    <div class="card">
+      <div class="card-title">Paramètres salaire</div>
+      <div class="setting-row">
+        <div class="setting-label">Taux horaire brut<small>€ / heure</small></div>
+        <input class="setting-input" type="number" id="setRate" value="12" step="0.5" onchange="saveSettings()">
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">Heures / semaine<small>Contrat de base</small></div>
+        <input class="setting-input" type="number" id="setWeekly" value="35" step="1" onchange="saveSettings()">
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">Majoration heures sup<small>% en plus</small></div>
+        <input class="setting-input" type="number" id="setSupRate" value="25" step="5" onchange="saveSettings()">
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">🍽 Panier repas</div>
+      <div class="setting-row">
+        <div class="setting-label">Montant panier<small>€ par panier</small></div>
+        <input class="setting-input" type="number" id="setPanier" value="7.30" step="0.1" onchange="saveSettings()">
+      </div>
+      <div class="setting-row">
+        <div class="setting-label">Heure déclenchement<small>Travail au-delà = panier</small></div>
+        <input class="setting-input" type="time" id="setPanierTime" value="00:15" onchange="saveSettings()">
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Horaires</div>
+      <div class="setting-row">
+        <div class="setting-label">Pause par défaut<small>En minutes</small></div>
+        <input class="setting-input" type="number" id="setDefaultPause" value="30" step="15" onchange="saveSettings()">
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Données</div>
+      <button class="btn-add" onclick="exportData()" style="margin-bottom:10px;">📤 Exporter CSV</button>
+      <button class="btn-add" onclick="clearMonth()" style="background:var(--red);">🗑 Effacer le mois</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentYear, currentMonth;
+let entries = {};
+let clockIn = null;
+let settings = { rate: 12, weeklyHours: 35, supRate: 25, defaultPause: 30, panierAmount: 7.30, panierTime: '00:15' };
+
+function init() {
+  const now = new Date();
+  currentYear = now.getFullYear();
+  currentMonth = now.getMonth();
+  loadData(); loadSettings(); loadClockState();
+  updateMonthLabel(); updateLiveClock();
+  setInterval(updateLiveClock, 1000);
+  updateTodayCard(); renderEntries(); updateStats();
+  document.getElementById('entryDate').value = fmtDate(now);
+}
+
+// Storage
+function loadData() { entries = JSON.parse(localStorage.getItem('tt_all') || '{}'); }
+function saveData() { localStorage.setItem('tt_all', JSON.stringify(entries)); }
+function mKey(y, m) { return `${y}-${String(m).padStart(2,'0')}`; }
+function cKey() { return mKey(currentYear, currentMonth); }
+function getE() { return entries[cKey()] || []; }
+function setE(a) { entries[cKey()] = a; saveData(); }
+
+function loadSettings() {
+  const s = localStorage.getItem('tt_settings');
+  if (s) settings = JSON.parse(s);
+  document.getElementById('setRate').value = settings.rate;
+  document.getElementById('setWeekly').value = settings.weeklyHours;
+  document.getElementById('setSupRate').value = settings.supRate;
+  document.getElementById('setDefaultPause').value = settings.defaultPause;
+  document.getElementById('setPanier').value = settings.panierAmount;
+  document.getElementById('setPanierTime').value = settings.panierTime || '00:15';
+}
+function saveSettings() {
+  settings.rate = parseFloat(document.getElementById('setRate').value) || 12;
+  settings.weeklyHours = parseFloat(document.getElementById('setWeekly').value) || 35;
+  settings.supRate = parseFloat(document.getElementById('setSupRate').value) || 25;
+  settings.defaultPause = parseInt(document.getElementById('setDefaultPause').value) || 30;
+  settings.panierAmount = parseFloat(document.getElementById('setPanier').value) || 7.30;
+  settings.panierTime = document.getElementById('setPanierTime').value || '00:15';
+  localStorage.setItem('tt_settings', JSON.stringify(settings));
+  updateStats();
+}
+
+function loadClockState() {
+  const ci = localStorage.getItem('tt_clockin');
+  if (ci) { clockIn = parseInt(ci); updateClockUI(true); }
+  else updateClockUI(false);
+}
+
+// Clock
+function updateLiveClock() {
+  const now = new Date();
+  document.getElementById('liveTime').textContent = now.toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('liveDate').textContent = now.toLocaleDateString('fr-FR', {weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  if (clockIn) {
+    const el = now.getTime() - clockIn;
+    const h = Math.floor(el/3600000), m = Math.floor((el%3600000)/60000), s = Math.floor((el%60000)/1000);
+    document.getElementById('clockElapsed').textContent = `⏱ ${p2(h)}:${p2(m)}:${p2(s)}`;
+  } else {
+    document.getElementById('clockElapsed').textContent = '';
+  }
+}
+
+function toggleClock() {
+  if (!clockIn) {
+    clockIn = Date.now();
+    localStorage.setItem('tt_clockin', clockIn);
+    updateClockUI(true);
+  } else {
+    const start = new Date(clockIn), end = new Date();
+    const sStr = `${p2(start.getHours())}:${p2(start.getMinutes())}`;
+    const eStr = `${p2(end.getHours())}:${p2(end.getMinutes())}`;
+    const dateStr = fmtDate(start);
+    const mk = mKey(start.getFullYear(), start.getMonth());
+    if (!entries[mk]) entries[mk] = [];
+    const isNight = toMin(eStr) <= toMin(sStr);
+    entries[mk].push({ date: dateStr, start: sStr, end: eStr, pause: settings.defaultPause, night: isNight });
+    saveData();
+    clockIn = null;
+    localStorage.removeItem('tt_clockin');
+    updateClockUI(false); updateTodayCard(); renderEntries(); updateStats();
+  }
+}
+
+function updateClockUI(on) {
+  const btn = document.getElementById('clockBtn'), st = document.getElementById('clockStatus');
+  if (on) {
+    btn.textContent = 'Pointer le départ'; btn.className = 'btn-clock btn-stop';
+    const t = new Date(clockIn);
+    st.innerHTML = `<span class="clock-status status-on">● En cours depuis ${t.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>`;
+  } else {
+    btn.textContent = "Pointer l'arrivée"; btn.className = 'btn-clock btn-start';
+    st.innerHTML = `<span class="clock-status status-off">● Non pointé</span>`;
+  }
+}
+
+function updateTodayCard() {
+  const today = fmtDate(new Date());
+  const all = getE().filter(e => e.date === today);
+  const card = document.getElementById('todayCard');
+  if (!all.length) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  let html = '';
+  all.forEach(e => {
+    const h = calcH(e);
+    html += `<div style="display:flex;justify-content:space-between;padding:4px 0;">
+      <span style="color:var(--text-dim)">${e.start} → ${e.end}${e.night?' 🌙':''}</span>
+      <span style="font-family:'Space Mono';color:var(--accent-light);font-weight:700">${h.toFixed(2)}h</span>
+    </div>`;
+  });
+  document.getElementById('todaySummary').innerHTML = html;
+}
+
+// Calculations
+function toMin(t) { const [h,m] = t.split(':').map(Number); return h*60+m; }
+
+function calcH(e) {
+  let s = toMin(e.start), en = toMin(e.end);
+  if (en <= s) en += 1440; // +24h si passage minuit
+  return Math.max(0, (en - s - (e.pause||0)) / 60);
+}
+
+function isNight(e) { return e.night || toMin(e.end) <= toMin(e.start); }
+
+function hasPanier(e) {
+  if (!isNight(e)) return false;
+  // Nuit: on vérifie si l'heure de fin dépasse l'heure du panier
+  const panierMin = toMin(settings.panierTime || '00:15');
+  const endMin = toMin(e.end);
+  // L'heure de fin est après minuit, on compare directement
+  // ex: fin 03:00 (180min) >= 00:15 (15min) → true
+  return endMin >= panierMin;
+}
+
+function calcStats() {
+  const arr = getE();
+  let totalH = 0, nights = 0, paniers = 0;
+  const days = new Set();
+  arr.forEach(e => {
+    totalH += calcH(e);
+    days.add(e.date);
+    if (isNight(e)) nights++;
+    if (hasPanier(e)) paniers++;
+  });
+  const d = days.size;
+  const target = settings.weeklyHours * (52/12);
+  const sup = Math.max(0, totalH - target);
+  const avg = d > 0 ? totalH / d : 0;
+  const basePay = Math.min(totalH, target) * settings.rate;
+  const supPay = sup * settings.rate * (1 + settings.supRate/100);
+  const panierPay = paniers * settings.panierAmount;
+  return { totalH, d, sup, avg, target, basePay, supPay, panierPay, paniers, nights, total: basePay+supPay+panierPay };
+}
+
+// Manual
+function addManualEntry() {
+  const date = document.getElementById('entryDate').value;
+  const start = document.getElementById('entryStart').value;
+  const end = document.getElementById('entryEnd').value;
+  const pause = parseInt(document.getElementById('entryPause').value) || 0;
+  if (!date || !start || !end) return alert('Remplis tous les champs');
+  const dt = new Date(date+'T00:00');
+  const mk = mKey(dt.getFullYear(), dt.getMonth());
+  if (!entries[mk]) entries[mk] = [];
+  const night = toMin(end) <= toMin(start);
+  entries[mk].push({ date, start, end, pause, night });
+  saveData(); renderEntries(); updateStats(); updateTodayCard();
+}
+
+function deleteEntry(i) { const a = getE(); a.splice(i,1); setE(a); renderEntries(); updateStats(); }
+
+// Render
+function updateMonthLabel() {
+  const m = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+  document.getElementById('monthLabel').textContent = `${m[currentMonth]} ${currentYear}`;
+}
+
+function changeMonth(d) {
+  currentMonth += d;
+  if (currentMonth > 11) { currentMonth=0; currentYear++; }
+  if (currentMonth < 0) { currentMonth=11; currentYear--; }
+  updateMonthLabel(); renderEntries(); updateStats();
+}
+
+function renderEntries() {
+  const list = document.getElementById('entryList');
+  const arr = getE();
+  if (!arr.length) { list.innerHTML = `<div class="empty-state"><div class="icon">📋</div>Aucune entrée ce mois-ci</div>`; return; }
+  const sorted = arr.map((e,i) => ({...e,idx:i})).sort((a,b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+  let html = '';
+  sorted.forEach(e => {
+    const h = calcH(e);
+    const dailyBase = settings.weeklyHours / 5;
+    const sup = Math.max(0, h - dailyBase);
+    const dt = new Date(e.date+'T00:00');
+    const dn = dt.toLocaleDateString('fr-FR', {weekday:'short',day:'numeric',month:'short'});
+    const n = isNight(e), p = hasPanier(e);
+    let badges = '';
+    if (n) badges += `<span class="entry-badge badge-night">🌙 Nuit</span> `;
+    if (p) badges += `<span class="entry-badge badge-panier">🍽 Panier</span>`;
+    html += `<li class="entry-item">
+      <div>
+        <div class="entry-date">${dn}</div>
+        <div class="entry-times">${e.start} → ${e.end}${n?' (+1j)':''} (pause: ${e.pause||0}min)</div>
+        <div>${badges}</div>
+      </div>
+      <div style="display:flex;align-items:center;">
+        <div>
+          <div class="entry-hours">${h.toFixed(2)}h</div>
+          ${sup > 0 ? `<div class="entry-sup">+${sup.toFixed(2)}h sup</div>` : ''}
+        </div>
+        <button class="entry-delete" onclick="deleteEntry(${e.idx})">×</button>
+      </div>
+    </li>`;
+  });
+  list.innerHTML = html;
+}
+
+function updateStats() {
+  const s = calcStats();
+  document.getElementById('statTotalH').textContent = s.totalH.toFixed(1)+'h';
+  document.getElementById('statDays').textContent = s.d;
+  document.getElementById('statSup').textContent = s.sup.toFixed(1)+'h';
+  document.getElementById('statAvg').textContent = s.avg.toFixed(1)+'h';
+  document.getElementById('statNights').textContent = s.nights;
+  document.getElementById('statPaniers').textContent = s.paniers;
+
+  const pct = Math.min(100, (s.totalH/s.target)*100);
+  document.getElementById('progCurrent').textContent = s.totalH.toFixed(1)+'h';
+  document.getElementById('progTarget').textContent = s.target.toFixed(1)+'h';
+  document.getElementById('progFill').style.width = pct+'%';
+
+  document.getElementById('salaryAmount').textContent = s.total.toFixed(2).replace('.',',') + ' €';
+
+  let bd = `<div class="salary-line">
+    <span class="label">Heures normales (${Math.min(s.totalH,s.target).toFixed(1)}h × ${settings.rate}€)</span>
+    <span class="value">${s.basePay.toFixed(2).replace('.',',')} €</span>
+  </div>`;
+  if (s.sup > 0) bd += `<div class="salary-line">
+    <span class="label">Heures sup (${s.sup.toFixed(1)}h × ${settings.rate}€ × ${(1+settings.supRate/100).toFixed(2)})</span>
+    <span class="value" style="color:var(--orange)">${s.supPay.toFixed(2).replace('.',',')} €</span>
+  </div>`;
+  if (s.paniers > 0) bd += `<div class="salary-line">
+    <span class="label">🍽 Paniers repas (${s.paniers} × ${settings.panierAmount.toFixed(2)}€)</span>
+    <span class="value" style="color:var(--orange)">${s.panierPay.toFixed(2).replace('.',',')} €</span>
+  </div>`;
+  bd += `<div class="salary-line total">
+    <span class="label">Total estimé</span>
+    <span class="value">${s.total.toFixed(2).replace('.',',')} €</span>
+  </div>`;
+  document.getElementById('salaryBreakdown').innerHTML = bd;
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if (name === 'recap') updateStats();
+  if (name === 'manual') renderEntries();
+}
+
+// Utils
+function fmtDate(d) { return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`; }
+function p2(n) { return String(n).padStart(2,'0'); }
+
+function exportData() {
+  const arr = getE();
+  if (!arr.length) return alert('Aucune donnée');
+  let csv = 'Date,Arrivée,Départ,Pause (min),Heures,Nuit,Panier Repas\n';
+  arr.forEach(e => {
+    csv += `${e.date},${e.start},${e.end},${e.pause},${calcH(e).toFixed(2)},${isNight(e)?'Oui':'Non'},${hasPanier(e)?'Oui':'Non'}\n`;
+  });
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `heures_${cKey()}.csv`;
+  a.click();
+}
+
+function clearMonth() {
+  if (confirm('Effacer toutes les entrées de ce mois ?')) {
+    setE([]); renderEntries(); updateStats(); updateTodayCard();
+  }
+}
+
+init();
+</script>
+</body>
+</html>
